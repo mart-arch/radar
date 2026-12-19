@@ -8,7 +8,7 @@ const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)];
 const context = vm.createContext({});
 vm.runInContext(scripts[0][1], context);
-const { parseGRS, selectRows, stats, demoBytes } = context;
+const { parseGRS, selectRows, stats } = context;
 const start = [254, 0xf1, 26, 23, 58];
 const first = [0, 0, 50, 42, 255];
 const second = [0, 2, 60, 255, 127];
@@ -82,9 +82,8 @@ test('Rejects unsupported, empty and damaged records', () => {
   }
 });
 
-test('Demo uses the same wire format', () => {
-  const d=parseGRS(demoBytes());
-  assert.equal(d.blocks.length,7);
-  assert.equal(d.rows.length,selectRows(d,defaults).length);
-  assert.equal(d.uncertain,0);
+test('Starts with a file prompt and no measurements', () => {
+  assert.match(html, /id="welcome"/);
+  assert.match(html, /id="dashboard" hidden/);
+  assert.doesNotMatch(html, /demoBytes|showDemo|loadDemo/);
 });

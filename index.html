@@ -144,29 +144,34 @@ footer .ic{height:16px;width:16px}
 <header>
  <div class="wrap bar">
   <div class="brand"><span class="logo" data-icon="radar"></span>Radar</div>
-  <nav class="tabs" aria-label="Zobrazení">
+  <nav id="nav" hidden class="tabs" aria-label="Zobrazení">
    <button data-tab="dashboard" aria-current="page"><span data-icon="grid"></span>Přehled</button>
    <button data-tab="tablePanel"><span data-icon="table"></span>Tabulka</button>
    <button data-tab="source"><span data-icon="file"></span>Soubor</button>
   </nav>
   <div class="actions">
-   <button id="export"><span data-icon="download"></span><span>Export<span class="wide"> CSV</span></span></button>
+   <button id="export" hidden><span data-icon="download"></span><span>Export<span class="wide"> CSV</span></span></button>
    <button class="primary" id="open"><span data-icon="folder"></span>Otevřít GRS</button>
    <input type="file" id="file" accept=".grs,.GRS" hidden>
   </div>
  </div>
 </header>
 <main class="wrap">
- <div class="row intro">
+ <section class="card empty" style="margin-top:32px" id="welcome">
+  <h1>Analýza provozu</h1>
+  <p>Přetáhněte sem soubor .GRS nebo ho vyberte z počítače.</p>
+  <button class="primary" id="choose"><span data-icon="folder"></span>Vybrat soubor</button>
+ </section>
+ <div class="row intro" id="intro" hidden>
   <div>
-   <div class="row" style="justify-content:start"><h1 id="title">Analýza provozu</h1><span class="badge" id="demo">Ukázková data</span></div>
+   <div class="row" style="justify-content:start"><h1 id="title">Analýza provozu</h1></div>
    <div class="meta"><span data-icon="file"></span><span id="filename"></span><span>·</span><span id="range"></span></div>
   </div>
   <div class="muted" id="hint">Soubor .GRS můžete také přetáhnout do okna</div>
  </div>
  <div class="note row" id="error" role="alert" hidden><span id="message"></span><button class="link" id="dismiss">Zavřít</button></div>
  <div class="note" id="warning" hidden></div>
- <form class="card filters" id="filters">
+ <form class="card filters" id="filters" hidden>
   <div class="controls">
    <label>Datum od<input type="date" id="from"></label>
    <label>Datum do<input type="date" id="to"></label>
@@ -187,7 +192,7 @@ footer .ic{height:16px;width:16px}
   </div>
  </form>
  <div id="empty" hidden class="card empty"><h2>Žádná měření</h2><p id="reason"></p><button id="clear" class="primary">Zrušit filtry</button></div>
- <section id="dashboard">
+ <section id="dashboard" hidden>
   <div class="kpis" id="kpis" aria-live="polite"></div>
   <div class="grid">
    <article class="card panel">
@@ -245,7 +250,6 @@ footer .ic{height:16px;width:16px}
    <div class="scroll"><table><thead><tr><th>Pozice</th><th>Hodnota</th><th>Bajty (HEX)</th></tr></thead><tbody id="marks"></tbody></table></div>
    <div class="pages" id="markPages"></div>
   </details>
-  <div class="panel"><button class="link" id="loadDemo">Načíst ukázková data</button></div>
  </section>
  <footer class="row"><span class="meta"><span data-icon="shield"></span>Data se zpracovávají pouze v tomto prohlížeči.</span><span>Radar · GRS</span></footer>
 </main>
@@ -366,27 +370,6 @@ function stats(rows, speed, limit) {
     reduction: pairs ? diff/pairs : null };
 }
 
-// Reproducible, entirely synthetic input, passed through the same parser as local files.
-function demoBytes() {
-  let seed = 49;
-  function rand() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
-  const out = [];
-  const traffic = [8,5,4,4,8,19,45,73,65,46,41,44,51,48,54,67,81,75,60,44,32,24,17,11];
-  for (let day = 5; day <= 11; day++) {
-    out.push(254, day*16+10, 26, 0, 0);
-    for (let h=0; h<24; h++) {
-      const n = Math.round(traffic[h]*(0.7+rand()*0.43)*(day>9 ? (h<9 ? 0.48 : 0.8) : 1));
-      for (let j=0; j<n; j++) {
-        const m = h*60+Math.floor(j*60/n);
-        const speed = Math.round(46 + (rand()+rand()+rand()+rand()-2)*18 + (h<6 ? 9 : 0));
-        const plus = rand() < 0.53;
-        out.push(m>>8,m&255,speed,plus ? Math.max(3, speed-Math.floor(rand()*16)+3) : 255,plus ? 255 : 127);
-      }
-    }
-    out.push(254,day*16+10,26,23,59);
-  }
-  return Uint8Array.from(out);
-}
 </script>
 <script>
 'use strict';
@@ -469,12 +452,12 @@ function render() {
    else renderDashboard();
  }
 }
-function setData(bytes, name, demo=false) {
+function setData(bytes, name) {
  const parsed = parseGRS(bytes);
  data = parsed;
+ $('welcome').hidden=true;
+ $('intro').hidden=$('nav').hidden=$('export').hidden=false;
  $('error').hidden = true;
- $('demo').hidden = !demo;
- $('loadDemo').hidden = demo;
  $('filename').textContent = name;
  $('range').textContent = dateLabel(data.min)+' – '+dateLabel(data.max);
  const notes = [];
@@ -496,16 +479,12 @@ async function openFile(files) {
    if (ticket===loadId) setData(bytes,file.name);
  } catch (e) {
    if (ticket!==loadId) return;
-   $('message').textContent = 'Soubor nelze otevřít. '+e.message+' Původní data zůstala zobrazena.';
+   $('message').textContent = 'Soubor nelze otevřít. '+e.message+(data?' Původní data zůstala zobrazena.':'');
    $('error').hidden=false;
  }
  window.scrollTo(0,0);
 }
-function showDemo() {
- loadId++;
- setData(demoBytes(),'Ukázka.GRS',true);
- window.scrollTo(0,0);
-}
+
 function renderDashboard() {
  const s=summary, unit=' <span class="unit">km/h</span>';
  const kpis = [
@@ -699,9 +678,8 @@ function renderMarks() {
  $('marks').innerHTML=data.marks.slice(markPage*100,markPage*100+100).map(m=>'<tr><td>'+m.i+'</td><td>'+timestamp(m.t)+(m.reset?' · reset':'')+'</td><td><code>'+hex(m.i)+'</code></td></tr>').join('');
  pagination($('markPages'),markPage,data.marks.length,100,p=>{markPage=p;renderMarks();});
 }
-$('open').onclick=()=>$('file').click();
+$('choose').onclick=$('open').onclick=()=>$('file').click();
 $('file').onchange=e=>{if(e.target.files.length)openFile([...e.target.files]);e.target.value='';};
-$('loadDemo').onclick=showDemo;
 $('dismiss').onclick=()=>$('error').hidden=true;
 $('export').onclick=exportCSV;
 $('resetFilters').onclick=$('clear').onclick=reset;
@@ -746,7 +724,6 @@ window.addEventListener('drop',e=>{
  if(e.dataTransfer.files.length)openFile([...e.dataTransfer.files]);
 });
 new ResizeObserver(charts).observe($('volume'));
-showDemo();
 </script>
 </body>
 </html>

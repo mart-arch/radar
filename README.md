@@ -1,12 +1,12 @@
 # Radar
 
-Český prohlížeč binárních dopravních měření GRS. Tabulka, grafy i export fungují lokálně v prohlížeči. Aplikace nepoužívá externí knihovny, neposílá soubory na server a po obnovení stránky se vrátí k umělé ukázce.
+Český prohlížeč binárních dopravních měření GRS. Tabulka, grafy i export fungují lokálně v prohlížeči. Aplikace nepoužívá externí knihovny, neposílá soubory na server a po obnovení stránky nabídne výběr souboru.
 
 ## Spuštění
 
 1. Na GitHubu otevřete [index.html](./index.html) a klikněte na **Download raw file** (ikona stažení). Případně stáhněte [celý projekt jako ZIP](https://github.com/mart-arch/radar/archive/refs/heads/main.zip) a rozbalte ho.
 2. Otevřete stažený soubor `index.html` v aktuální verzi prohlížeče Chrome, Edge, Firefox nebo Safari. Není potřeba nic instalovat.
-3. Klikněte na **Otevřít GRS** nebo do okna přetáhněte jeden soubor. Po načtení zmizí označení ukázkových dat. Při chybě zůstanou předchozí výsledky na obrazovce.
+3. Klikněte na **Otevřít GRS** nebo do okna přetáhněte jeden soubor. Při chybě zůstanou předchozí výsledky na obrazovce.
 4. Upravte limit podle měřeného místa. Výchozí hodnota 50 km/h je nastavení aplikace.
 
 ## Co lze zobrazit
