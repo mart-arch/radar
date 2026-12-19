@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Radar · Analýza provozu</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#17243c;--muted:#60718a;--line:#dfe5ee;--bg:#f4f7fb;--blue:#245de8;--orange:#f27b3d;--teal:#098877}
+body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit;background:white;border:1px solid #d6deea;border-radius:8px;min-height:37px;padding:7px 11px;max-width:100%}
+button,select,summary,input[type=checkbox]{cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;white-space:nowrap;transition:background .15s}
+button:hover,select:hover{background:#f0f5ff;border-color:#bacded}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #94b5ff;outline-offset:2px}
+.primary{background:var(--blue);color:white;border-color:var(--blue);padding-inline:16px}
+.primary:hover{background:#154cce}
+svg{display:block}.ic{height:18px;width:18px;flex-shrink:0;vertical-align:middle}
+[hidden]{display:none!important}
+.wrap{max-width:1460px;margin:auto;padding-inline:clamp(18px,4.6vw,76px)}
+header{background:white;border-bottom:1px solid var(--line)}
+.bar,.row,.actions,.meta,.legend,.pages,.tabs,.brand,.controls,.check{display:flex;align-items:center;gap:10px}
+.bar{min-height:70px;gap:clamp(24px,4vw,70px)}
+.brand{font-size:23px;font-weight:750;letter-spacing:-.9px;gap:9px}
+.logo{background:var(--blue);color:white;border-radius:11px;width:36px;height:36px;display:grid;place-items:center}
+.logo .ic{width:28px;height:28px}
+.tabs{align-self:stretch;gap:24px}
+.tabs button{position:relative;background:none;border:0;color:var(--muted);height:100%;border-radius:0;padding:0 3px}
+.tabs button[aria-current],.tabs button:hover{color:var(--blue)}
+.tabs button[aria-current]::after{content:'';position:absolute;bottom:-1px;height:3px;left:0;right:0;background:var(--blue);border-radius:3px 3px 0 0}
+.actions{margin-left:auto}
+.row{justify-content:space-between;flex-wrap:wrap}
+.intro{margin:28px 0 20px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(25px,2.1vw,32px);letter-spacing:-1px;line-height:1.28}
+h2{font-size:17px;letter-spacing:-.4px}
+h3{font-size:14px}
+.meta,small,.muted,.legend{color:var(--muted);font-size:13px}
+.meta{gap:7px;margin-top:6px;flex-wrap:wrap}
+.meta .ic,.legend .ic{width:16px;height:16px}
+#filename{overflow-wrap:anywhere;max-width:75vw}
+.badge{font-size:12px;color:#2457c1;background:#e6eeff;padding:3px 9px;border-radius:6px;display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.link{border:0;background:none;color:var(--blue);padding:3px 5px;min-height:25px}
+.card{background:white;border-radius:14px;border:1px solid var(--line);box-shadow:0 2px 4px #17243c03;min-width:0}
+.filters{padding:15px 18px;font-size:13px;margin-bottom:18px}
+.controls{flex-wrap:wrap;gap:12px;align-items:end}
+.controls label,.field{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:12px;color:#52637d}
+.controls input,.controls select,.field button{font-size:14px;font-weight:500;color:var(--ink);min-width:0}
+.controls input[type=number]{width:90px}
+.controls input[type=date]{width:147px}
+.controls select{min-width:135px}
+.controls label.grow{flex:1}
+.controls .check{flex-direction:row;align-items:center;min-height:38px;gap:7px;font-size:13px}
+input[type=checkbox]{accent-color:var(--blue);width:16px;min-height:auto;height:16px}
+#extra{border-top:1px solid var(--line);margin-top:15px;padding-top:13px}
+#more[aria-expanded=true]{background:#edf3ff;color:var(--blue);border-color:#b6caf9}
+.kpis,.grid{display:grid;gap:18px;margin-bottom:18px}
+.kpis{grid-template-columns:repeat(4,1fr)}
+.kpi{padding:18px 20px;position:relative}
+.kpi .label{display:flex;align-items:center;gap:9px;color:#536480;font-weight:600;font-size:13px}
+.tile{border-radius:9px;background:#eaf1ff;color:var(--blue);width:32px;height:32px;display:grid;place-items:center}
+.kpi:nth-child(2) .tile{background:#e2f6f1;color:var(--teal)}
+.kpi:nth-child(3) .tile{background:#f0ebff;color:#7655d6}
+.kpi:nth-child(4) .tile{background:#fff0e6;color:#dc651d}
+.value{font-size:32px;font-weight:700;letter-spacing:-1.1px;line-height:1.2;margin:10px 0 5px}
+.unit{font-size:15px;font-weight:500;color:var(--muted);letter-spacing:0}
+.grid{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.panel{padding:20px 22px}
+.legend{gap:16px;flex-wrap:wrap;margin:12px 0;font-size:12px}
+.key{display:inline-block;width:9px;height:9px;background:var(--blue);border-radius:3px;margin-right:6px}
+.key.orange{background:var(--orange)}
+.segment{background:#f0f3f8;border-radius:8px;padding:3px;display:flex}
+.segment button{border:0;border-radius:6px;color:var(--muted);font-size:12px;background:none;min-height:25px;padding:4px 10px}
+.segment button[aria-pressed=true]{background:white;color:var(--blue);box-shadow:0 1px 3px #1f345522}
+.chart{width:100%;height:220px}
+.chart svg{width:100%;height:100%;overflow:visible}
+.chart text{font:11px Arial,sans-serif;fill:var(--muted)}
+.hit:hover,.hit:focus{fill:#7898c2;fill-opacity:.12;outline:none}
+#tip{position:fixed;z-index:10;pointer-events:none;white-space:pre;background:#162844;color:white;border-radius:8px;font-size:12px;padding:9px 13px;line-height:1.65;box-shadow:0 3px 12px #11284d22}
+.heat{display:grid;grid-template-columns:24px repeat(24,minmax(0,1fr));gap:4px;color:var(--muted);font-size:11px;margin-top:15px;align-items:center}
+.heat b{border-radius:3px;height:21px;cursor:help}
+.heat b:hover{outline:2px solid #435786}
+.scale{height:9px;width:92px;background:linear-gradient(to right,#ecf2ff,#245de8);border-radius:3px}
+.list{margin:8px 0 0}
+.list .row{padding-block:10px;border-bottom:1px solid #ecf0f6}
+.list .row:last-child{border:0}
+.list dt{color:var(--muted);font-size:13px}
+.list dd{font-weight:600;margin:0}
+.note{font-size:13px;background:#fff6e8;border:1px solid #f3deb7;border-radius:10px;padding:11px 15px;color:#895214;margin-bottom:16px}
+#error{background:#fff2ef;color:#a9361e;border-color:#ffd5cb}
+.empty{text-align:center;padding:50px 18px;margin-bottom:18px}
+.empty p{margin:8px 0 16px}
+#tablePanel,#source{overflow:hidden}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px;text-align:left}
+tbody tr:hover{background:#f6f9fe}
+td,th{padding:11px 16px;border-bottom:1px solid #ecf0f5}
+th{font-size:12px;background:#f6f8fc;color:#52637b;font-weight:600}
+th button{font-size:inherit;background:none;padding:0;border:none;min-height:20px}
+td.num,th.num{text-align:right}
+td code{font-size:12px}
+.pages{justify-content:flex-end;flex-wrap:wrap;padding:16px;font-size:13px}
+.pages button,.pages select{min-height:32px;padding:5px 10px}
+.status{background:#e5f6ef;color:#13765b;font-size:12px;font-weight:600;display:inline-block;padding:3px 8px;border-radius:6px}
+.high{background:#fff0e5;color:#b24b14}
+#source p,details p{font-size:14px;max-width:95ch;margin:9px 0;color:#52637b}
+#source .panel{border-bottom:1px solid var(--line)}
+summary{font-weight:600}
+footer{padding:22px 0 34px;color:var(--muted);font-size:12px}
+footer .ic{height:16px;width:16px}
+#drop{position:fixed;inset:10px;display:grid;place-content:center;background:#f5f9fff5;border:3px dashed var(--blue);color:var(--blue);font-size:24px;font-weight:700;border-radius:16px;z-index:20;pointer-events:none;text-align:center}
+@media(max-width:1100px){
+  .wrap{padding-inline:22px}.controls{gap:9px}.controls label.grow{flex:auto}
+  .tabs{gap:13px}.grid,.kpis{gap:12px}.kpi,.panel{padding:16px}
+  .kpi .label{font-size:12px}.kpi small{font-size:12px}.bar{gap:24px}
+}
+@media(max-width:900px){
+  .grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}
+  .bar{flex-wrap:wrap;padding-top:13px;gap:8px}.tabs{order:3;flex-basis:100%;height:44px;gap:24px}
+  .intro{margin:20px 0 15px}.intro>.muted{display:none}
+}
+@media(max-width:560px){
+  .wrap{padding-inline:12px}.brand{font-size:20px}.logo{width:31px;height:31px}
+  .actions{gap:6px}.actions button{font-size:12px;padding:7px 9px;gap:5px}.actions .wide{display:none}
+  .tabs{justify-content:space-between;gap:0}.tabs button{font-size:13px;gap:5px}
+  .filters{padding:12px}.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .controls input[type=date],.controls input[type=number],.controls select{width:100%;min-width:0;padding-inline:6px;font-size:13px}
+  .controls label{min-width:0}.controls button{font-size:12px;padding-inline:6px}
+  .kpi{padding:12px}.tile{height:24px;width:24px;flex-shrink:0}.tile .ic{width:15px}
+  .value{font-size:26px}.unit{font-size:12px}.kpis{gap:9px}.kpi .label{gap:5px}
+  .heat{gap:2px;font-size:10px}.panel{padding:14px}.chart{height:190px}
+  h2{font-size:16px}.segment button{padding-inline:7px}.meta{font-size:12px}
+}
+@media print{
+  header,.filters,button,.segment,footer,.pages{display:none!important}
+  .wrap{padding:0}.card{break-inside:avoid}.grid{display:block}.panel{margin-bottom:10px}
+  *{print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap bar">
+  <div class="brand"><span class="logo" data-icon="radar"></span>Radar</div>
+  <nav class="tabs" aria-label="Zobrazení">
+   <button data-tab="dashboard" aria-current="page"><span data-icon="grid"></span>Přehled</button>
+   <button data-tab="tablePanel"><span data-icon="table"></span>Tabulka</button>
+   <button data-tab="source"><span data-icon="file"></span>Soubor</button>
+  </nav>
+  <div class="actions">
+   <button id="export"><span data-icon="download"></span><span>Export<span class="wide"> CSV</span></span></button>
+   <button class="primary" id="open"><span data-icon="folder"></span>Otevřít GRS</button>
+   <input type="file" id="file" accept=".grs,.GRS" hidden>
+  </div>
+ </div>
+</header>
+<main class="wrap">
+ <div class="row intro">
+  <div>
+   <div class="row" style="justify-content:start"><h1 id="title">Analýza provozu</h1><span class="badge" id="demo">Ukázková data</span></div>
+   <div class="meta"><span data-icon="file"></span><span id="filename"></span><span>·</span><span id="range"></span></div>
+  </div>
+  <div class="muted" id="hint">Soubor .GRS můžete také přetáhnout do okna</div>
+ </div>
+ <div class="note row" id="error" role="alert" hidden><span id="message"></span><button class="link" id="dismiss">Zavřít</button></div>
+ <div class="note" id="warning" hidden></div>
+ <form class="card filters" id="filters">
+  <div class="controls">
+   <label>Datum od<input type="date" id="from"></label>
+   <label>Datum do<input type="date" id="to"></label>
+   <label class="grow">Směr (odhad)<select id="dir"><option value="">Oba směry</option><option value="+">K radaru (+)</option><option value="-">Od radaru (−)</option></select></label>
+   <label class="grow">Rychlost<select id="speed"><option value="v1">V1 · vstupní</option><option value="v2">V2 · výstupní</option></select></label>
+   <label>Limit (km/h)<input type="number" min="1" max="254" id="limit" value="50" required></label>
+   <button type="button" id="more" aria-controls="extra" aria-expanded="false"><span data-icon="filter"></span>Další filtry</button>
+   <button type="button" class="link" id="resetFilters" title="Obnovit výchozí nastavení"><span data-icon="reset"></span>Obnovit</button>
+  </div>
+  <div class="controls" id="extra" hidden>
+   <label>Čas od<input type="time" id="start"></label>
+   <label>Čas do<input type="time" id="stop"></label>
+   <label>Den v týdnu<select id="day"><option value="">Všechny dny</option><option value="0">Pondělí</option><option value="1">Úterý</option><option value="2">Středa</option><option value="3">Čtvrtek</option><option value="4">Pátek</option><option value="5">Sobota</option><option value="6">Neděle</option></select></label>
+   <label>Od km/h<input type="number" min="0" max="254" id="min"></label>
+   <label>Do km/h<input type="number" min="0" max="254" id="max"></label>
+   <label class="check"><input type="checkbox" id="over">Jen nad limitem</label>
+   <label class="check"><input type="checkbox" id="exact">Bez nejistých časů</label>
+  </div>
+ </form>
+ <div id="empty" hidden class="card empty"><h2>Žádná měření</h2><p id="reason"></p><button id="clear" class="primary">Zrušit filtry</button></div>
+ <section id="dashboard">
+  <div class="kpis" id="kpis" aria-live="polite"></div>
+  <div class="grid">
+   <article class="card panel">
+    <div class="row">
+     <select id="metric" aria-label="Typ grafu" style="border:0;font-size:17px;font-weight:700;letter-spacing:-.4px;padding:0 3px 0 0;min-height:31px">
+      <option value="volume">Intenzita provozu</option><option value="speed">Rychlost v čase</option>
+     </select>
+     <div class="segment"><button data-mode="hour" aria-pressed="true">Po hodinách</button><button data-mode="date" aria-pressed="false">Po dnech</button></div>
+    </div>
+    <div class="legend" id="series"></div>
+    <div id="volume" class="chart"></div>
+    <small id="peak"></small>
+   </article>
+   <article class="card panel">
+    <div class="row"><h2>Rozložení rychlostí</h2><span class="badge" id="measure"></span></div>
+    <div class="legend"><span><i class="key"></i>V limitu</span><span><i class="key orange"></i>Nad limitem</span></div>
+    <div id="distribution" class="chart"></div>
+    <small id="bins"></small>
+   </article>
+   <article class="card panel">
+    <h2>Provoz během týdne</h2>
+    <small>Počet měření podle dne a hodiny</small>
+    <div class="heat" id="heat"></div>
+    <div class="legend" style="justify-content:end;margin-bottom:0;gap:8px">Méně <span class="scale"></span> Více</div>
+   </article>
+   <article class="card panel">
+    <div class="row"><h2>Statistiky rychlosti</h2><button class="link" data-go="tablePanel">Tabulka →</button></div>
+    <dl id="stats" class="list"></dl>
+   </article>
+  </div>
+  <details class="card panel">
+   <summary>Jak číst výsledky</summary>
+   <p>V1 je rychlost na začátku měření a V2 na konci. Při výběru V2 se řádky bez druhé hodnoty vynechají. Průměrný pokles je průměrem rozdílů V1 − V2 pouze u úplných dvojic. Záporný pokles znamená zrychlení.</p>
+   <p>V85 je rychlost, kterou nepřekročilo alespoň 85 % vybraných měření. Překročení znamená rychlost vyšší než zadaný limit. Výchozích 50 km/h lze změnit podle místa měření.</p>
+   <p>Hodinový graf sdružuje stejnou hodinu ze všech vybraných dní. Denní graf zobrazuje pouze dny se záznamy ve výběru. Grafy vycházejí ze záznamů radaru. Jeden vůz může být zaznamenán vícekrát. Chybějící záznamy samy o sobě neprokazují nulový provoz.</p>
+   <p>Směr je odvozen z příznaku v datech. Podrobnosti o formátu a kvalitě časů najdete v záložce Soubor.</p>
+  </details>
+ </section>
+ <section id="tablePanel" class="card" hidden>
+  <div class="row panel"><div><h2 id="rowCount"></h2><small>Rychlosti a rozdíl V1 − V2 jsou v km/h. Hvězdička označuje nejistý čas.</small></div>
+   <label>Řádků na stránku <select id="size"><option>25</option><option selected>50</option><option>100</option><option>250</option></select></label>
+  </div>
+  <div class="scroll"><table aria-label="Naměřená data"><thead id="head"></thead><tbody id="body"></tbody></table></div>
+  <div class="pages" id="pages"></div>
+ </section>
+ <section id="source" class="card" hidden>
+  <div class="panel">
+   <h2>Obsah souboru</h2><dl class="list" id="info"></dl>
+   <p>Čtečka vychází z pozorované struktury binárních souborů GRS. Čas přístroje počítá v minutách od začátku bloku bez převodu časového pásma. Neplatný začátek 01.01.2000 00:00 nahrazuje odhadem podle konce bloku a poslední minuty.</p>
+   <p>Směr je předpoklad podle posledního bajtu (FF k radaru, 7F od radaru). Hodnota FF na pozici V2 znamená chybějící rychlost. Časové značky ani výplň se do statistik nezapočítávají.</p>
+  </div>
+  <div class="panel"><h2>Bloky měření</h2><small>Přehled celého souboru bez filtrů. Pozice je v bajtech od nuly.</small></div>
+  <div class="scroll"><table><thead><tr><th>Blok</th><th>Pozice</th><th>První měření</th><th>Poslední měření</th><th>Počet</th><th>Čas</th></tr></thead><tbody id="blocks"></tbody></table></div>
+  <details class="panel"><summary id="marksTitle">Časové značky</summary>
+   <div class="scroll"><table><thead><tr><th>Pozice</th><th>Hodnota</th><th>Bajty (HEX)</th></tr></thead><tbody id="marks"></tbody></table></div>
+   <div class="pages" id="markPages"></div>
+  </details>
+  <div class="panel"><button class="link" id="loadDemo">Načíst ukázková data</button></div>
+ </section>
+ <footer class="row"><span class="meta"><span data-icon="shield"></span>Data se zpracovávají pouze v tomto prohlížeči.</span><span>Radar · GRS</span></footer>
+</main>
+<div id="tip" hidden></div><div id="drop" hidden>Puštěním otevřete soubor GRS</div>
+<script id="grs-core">
+// Device wall time is handled on a UTC calendar to avoid browser timezone shifts.
+const MIN = 60000;
+const pad = n => String(n).padStart(2, '0');
+const iso = t => new Date(t).toISOString().slice(0, 10);
+const clock = t => new Date(t).toISOString().slice(11, 16);
+const dateLabel = t => iso(t).split('-').reverse().join('.');
+const days = ['Po','Út','St','Čt','Pá','So','Ne'];
+
+function parseGRS(bytes) {
+  function fail(i, msg) { throw new Error('Bajt ' + i + ' · ' + msg); }
+  let end = bytes.length;
+  // 0x1A is a padding byte only at EOF. Never strip it from a complete record.
+  while (end && bytes[end - 1] === 0x1a && end % 5) end--;
+  while (end >= 5 && bytes.subarray(end - 5, end).every(b => b === 0x1a)) end -= 5;
+  if (end % 5) fail(end - end % 5, 'Neúplný pětibajtový záznam.');
+  const rows = [], marks = [], blocks = [];
+  let anchor = null, block = null;
+  for (let i = 0; i < end; i += 5) {
+    const a = bytes[i], b = bytes[i+1], c = bytes[i+2], d = bytes[i+3], e = bytes[i+4];
+    if (a === 254 || a === 255) {
+      const day = ((a & 1) << 4) + (b >> 4), month = b & 15;
+      const t = Date.UTC(2000 + c, month-1, day, d, e);
+      if (month < 1 || month > 12 || day < 1 || new Date(t).getUTCDate() !== day ||
+          d > 23 || e > 59 || c > 99) fail(i, 'Neplatná časová značka GRS.');
+      const reset = t === Date.UTC(2000,0,1);
+      const mark = { i, t, reset };
+      marks.push(mark);
+      if (block) {
+        block.close = mark;
+        block = null;
+      }
+      anchor = mark;
+      continue;
+    }
+    if (!anchor) fail(i, 'Chybí úvodní časová značka. Očekáván je binární soubor GRS.');
+    if ((e !== 255 && e !== 127) || c === 255)
+      fail(i, 'Neznámý formát měření. Ověřte verzi souboru GRS.');
+    if (!block) {
+      block = { open: anchor, first: rows.length, count: 0, lastMinute: 0 };
+      blocks.push(block);
+    }
+    const minute = a * 256 + b;
+    if (minute < block.lastMinute) fail(i, 'Čas uvnitř bloku se vrací zpět.');
+    block.lastMinute = minute;
+    block.count++;
+    const v2 = d === 255 ? null : d;
+    rows.push({ id: rows.length + 1, i, minute, v1: c, v2, delta: v2 === null ? null : c-v2,
+                dir: e === 255 ? '+' : '-', block: blocks.length });
+  }
+  if (!rows.length) throw new Error('Soubor neobsahuje žádná měření GRS.');
+  let estimated = 0, uncertain = 0, min = Infinity, max = -Infinity;
+  for (const part of blocks) {
+    let origin = part.open.t;
+    const close = part.close;
+    if (part.open.reset) {
+      if (!close || close.reset) fail(part.open.i, 'Blok bez použitelné časové značky.');
+      origin = close.t - part.lastMinute * MIN;
+      estimated += part.count;
+      part.estimated = true;
+    } else if (close && !close.reset && origin + part.lastMinute * MIN > close.t + MIN) {
+      uncertain += part.count;
+      part.uncertain = true;
+    }
+    for (let j = part.first; j < part.first + part.count; j++) {
+      const r = rows[j];
+      r.t = origin + r.minute * MIN;
+      r.estimated = !!part.estimated;
+      r.uncertain = !!part.uncertain;
+      r.day = iso(r.t);
+      r.time = clock(r.t);
+      r.hour = new Date(r.t).getUTCHours();
+      r.weekday = (new Date(r.t).getUTCDay()+6)%7;
+      min = Math.min(min, r.t);
+      max = Math.max(max, r.t);
+    }
+  }
+  return { rows, marks, blocks, bytes, padding: bytes.length-end, estimated, uncertain, min, max };
+}
+
+function selectRows(data, f) {
+  return data.rows.filter(r => {
+    const v = r[f.speed];
+    return v !== null && (!f.dir || r.dir === f.dir) && (!f.from || r.day >= f.from) &&
+      (!f.to || r.day <= f.to) && (!f.day || r.weekday === Number(f.day)) &&
+      (f.start && f.stop && f.start > f.stop ? (r.time >= f.start || r.time <= f.stop)
+        : (!f.start || r.time >= f.start) && (!f.stop || r.time <= f.stop)) &&
+      (!f.min || v >= Number(f.min)) && (!f.max || v <= Number(f.max)) &&
+      (!f.over || v > f.limit) && (!f.exact || !(r.estimated || r.uncertain));
+  });
+}
+
+function stats(rows, speed, limit) {
+  let total = 0, over = 0, diff = 0, pairs = 0, slower = 0;
+  const counts = Array(255).fill(0);
+  for (const r of rows) {
+    const v = r[speed];
+    total += v;
+    counts[v]++;
+    if (v > limit) over++;
+    if (r.delta !== null) {
+      pairs++;
+      diff += r.delta;
+      if (r.delta > 0) slower++;
+    }
+  }
+  const n = rows.length;
+  function rank(k) {
+    if (!n) return null;
+    return counts.findIndex(c => (k -= c) <= 0);
+  }
+  return { n, counts, over, pairs, slower, min: rank(1), max: rank(n), v85: rank(Math.ceil(n*85/100)),
+    mean: n ? total/n : null, median: n ? (rank(Math.ceil(n/2))+rank(Math.floor(n/2)+1))/2 : null,
+    reduction: pairs ? diff/pairs : null };
+}
+
+// Reproducible, entirely synthetic input, passed through the same parser as local files.
+function demoBytes() {
+  let seed = 49;
+  function rand() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
+  const out = [];
+  const traffic = [8,5,4,4,8,19,45,73,65,46,41,44,51,48,54,67,81,75,60,44,32,24,17,11];
+  for (let day = 5; day <= 11; day++) {
+    out.push(254, day*16+10, 26, 0, 0);
+    for (let h=0; h<24; h++) {
+      const n = Math.round(traffic[h]*(0.7+rand()*0.43)*(day>9 ? (h<9 ? 0.48 : 0.8) : 1));
+      for (let j=0; j<n; j++) {
+        const m = h*60+Math.floor(j*60/n);
+        const speed = Math.round(46 + (rand()+rand()+rand()+rand()-2)*18 + (h<6 ? 9 : 0));
+        const plus = rand() < 0.53;
+        out.push(m>>8,m&255,speed,plus ? Math.max(3, speed-Math.floor(rand()*16)+3) : 255,plus ? 255 : 127);
+      }
+    }
+    out.push(254,day*16+10,26,23,59);
+  }
+  return Uint8Array.from(out);
+}
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const paths = {
+ radar:'M12 12 21 3 M16 3a10 10 0 1 0 5 5 M13 6a6 6 0 1 0 5 5 M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2',
+ grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+ table:'M3 4h18v16H3z M3 9h18 M3 14h18 M10 9v11',
+ file:'M6 2h8l5 5v15H5V2z M14 2v6h5 M9 12h6 M9 16h6',
+ folder:'M3 18V5h7l2 3h8v3 M2 20l3-9h17l-3 9z',
+ download:'M12 3v12m-5-5 5 5 5-5 M4 15v5h16v-5',
+ shield:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5z M8 12l3 3 5-6',
+ filter:'M3 6h4m4 0h10M3 12h10m4 0h4M3 18h5m4 0h9M7 4h4v4H7zM13 10h4v4h-4zM8 16h4v4H8z',
+ reset:'M3 11a9 9 0 1 1 2 7M3 5v6h6',
+ bars:'M4 20v-6h3v6zM11 20V4h3v16zM18 20V9h3v11z',
+ gauge:'M3 18a10 10 0 1 1 18 0H3z M12 15l5-6M6 13h1m1-5 1 1m3-3v1',
+ trend:'M2 18l7-7 4 4 8-10m-7 0h7v7',
+ alert:'M10 4q2-3 4 0l8 14q1 2-2 2H4q-3 0-2-2z M12 9v4m0 3v.1'
+};
+function icon(name) {
+ return '<svg aria-hidden="true" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>';
+}
+document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
+const formatter = new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:1});
+const decimal = new Intl.NumberFormat('cs-CZ',{minimumFractionDigits:1,maximumFractionDigits:1});
+const fmt = n => n === null ? '—' : formatter.format(n);
+const dec = n => n === null ? '—' : decimal.format(n);
+const timestamp = t => dateLabel(t)+' '+clock(t);
+const hex = i => Array.from(data.bytes.subarray(i,i+5), b => b.toString(16).padStart(2,'0')).join(' ').toUpperCase();
+const list = entries => entries.map(([name,value]) => '<div class="row"><dt>'+name+'</dt><dd>'+value+'</dd></div>').join('');
+const sum = a => a.reduce((x,y) => x+y,0);
+let data, f, rows, summary, tab='dashboard', mode='hour', sort='id', order=1, page=0, markPage=0;
+function settings() {
+ const values = {};
+ for (const el of $('filters').elements) {
+   if (el.tagName !== 'BUTTON') values[el.id] = el.type==='checkbox' ? el.checked : el.value;
+ }
+ values.limit = Number(values.limit);
+ return values;
+}
+function reset() {
+ $('filters').reset();
+ $('from').value = iso(data.min);
+ $('to').value = iso(data.max);
+ toggleExtra(false);
+ update();
+}
+function toggleExtra(open) {
+ $('extra').hidden = !open;
+ $('more').setAttribute('aria-expanded',String(open));
+}
+function update() {
+ page = 0;
+ f = settings();
+ const invalid = !$('filters').checkValidity();
+ rows = invalid ? [] : selectRows(data,f);
+ summary = stats(rows, f.speed, f.limit);
+ $('reason').textContent = invalid ? 'Zkontrolujte rozsah a celočíselné hodnoty rychlostí. Limit musí být 1 až 254 km/h.'
+   : f.speed==='v2' ? 'Výběr neobsahuje druhou rychlost. Zkuste V1 nebo změňte ostatní filtry.'
+   : 'Zvoleným filtrům neodpovídají žádné záznamy.';
+ const active = ['start','stop','day','min','max','over','exact'].filter(k=>f[k]).length;
+ $('more').innerHTML = icon('filter')+'Další filtry'+(active?' ('+active+')':'');
+ render();
+}
+function render() {
+ $('tip').hidden = true;
+ $('filters').hidden = tab==='source';
+ $('empty').hidden = tab==='source'||rows.length>0;
+ $('export').disabled = !rows.length || tab==='source';
+ $('title').textContent = {dashboard:'Analýza provozu',tablePanel:'Naměřená data',source:'Informace o souboru'}[tab];
+ document.querySelectorAll('[data-tab]').forEach(el=>{
+   const selected = el.dataset.tab===tab;
+   if (selected) el.setAttribute('aria-current','page');
+   else el.removeAttribute('aria-current');
+   $(el.dataset.tab).hidden = !selected || (tab!=='source' && !rows.length);
+ });
+ if (tab==='source') renderFile();
+ else if (rows.length) {
+   if (tab==='tablePanel') renderTable();
+   else renderDashboard();
+ }
+}
+function setData(bytes, name, demo=false) {
+ const parsed = parseGRS(bytes);
+ data = parsed;
+ $('error').hidden = true;
+ $('demo').hidden = !demo;
+ $('loadDemo').hidden = demo;
+ $('filename').textContent = name;
+ $('range').textContent = dateLabel(data.min)+' – '+dateLabel(data.max);
+ const notes = [];
+ if (data.estimated) notes.push('Odhad času podle konce bloku u '+fmt(data.estimated)+' měření.');
+ if (data.uncertain) notes.push('Nesoulad časových značek u '+fmt(data.uncertain)+' měření.');
+ $('warning').hidden = !notes.length;
+ $('warning').textContent = notes.join(' ')+' Tyto řádky lze vynechat v dalších filtrech.';
+ tab='dashboard'; sort='id'; order=1; markPage=0;
+ reset();
+}
+let loadId=0;
+async function openFile(files) {
+ const ticket = ++loadId;
+ try {
+   if (files.length!==1) throw new Error('Vyberte jeden soubor GRS.');
+   const file=files[0];
+   if (file.size>10*1024*1024) throw new Error('Soubor je větší než 10 MiB.');
+   const bytes = new Uint8Array(await file.arrayBuffer());
+   if (ticket===loadId) setData(bytes,file.name);
+ } catch (e) {
+   if (ticket!==loadId) return;
+   $('message').textContent = 'Soubor nelze otevřít. '+e.message+' Původní data zůstala zobrazena.';
+   $('error').hidden=false;
+ }
+ window.scrollTo(0,0);
+}
+function showDemo() {
+ loadId++;
+ setData(demoBytes(),'Ukázka.GRS',true);
+ window.scrollTo(0,0);
+}
+function renderDashboard() {
+ const s=summary, unit=' <span class="unit">km/h</span>';
+ const kpis = [
+  ['bars','Počet měření',fmt(s.n),'Z celkem '+fmt(data.rows.length)+' měření'],
+  ['gauge','Průměrná rychlost',dec(s.mean)+unit,'Medián '+fmt(s.median)+' km/h'],
+  ['trend','Rychlost V85',fmt(s.v85)+unit,'Maximum '+fmt(s.max)+' km/h'],
+  ['alert','Nad limitem '+f.limit+' km/h',dec(100*s.over/s.n)+' <span class="unit">%</span>',fmt(s.over)+' měření nad limitem']
+ ];
+ $('kpis').innerHTML = kpis.map(([ic,label,value,caption]) =>
+   '<article class="card kpi"><div class="label"><span class="tile">'+icon(ic)+'</span>'+label+'</div><div class="value">'+value+'</div><small>'+caption+'</small></article>').join('');
+ $('measure').textContent=f.speed.toUpperCase()+' · km/h';
+ $('stats').innerHTML=list([
+  ['Minimum / maximum',s.min+' / '+s.max+' km/h'],
+  ['V limitu',fmt(s.n-s.over)+' ('+dec(100*(s.n-s.over)/s.n)+' %)'],
+  ['Měření s V1 i V2',fmt(s.pairs)],
+  ['Průměrný pokles V1 − V2',s.pairs ? dec(s.reduction)+' km/h' : '—'],
+  ['Zpomalení u dvojic',s.pairs ? dec(100*s.slower/s.pairs)+' %' : '—']
+ ]);
+ const cells = Array.from({length:7},()=>Array(24).fill(0));
+ for (const r of rows) cells[r.weekday][r.hour]++;
+ const max = Math.max(...cells.flat());
+ let html='<span></span>';
+ for (let h=0;h<24;h++) html+='<span>'+(h%3===0 ? pad(h):'')+'</span>';
+ cells.forEach((row,i)=>{
+  html+='<span>'+days[i]+'</span>';
+  row.forEach((n,h)=>{
+   const label=days[i]+' '+pad(h)+':00–'+pad(h)+':59 · '+fmt(n)+' měření';
+   html+='<b role="img" aria-label="'+label+'" data-tip="'+label+'" style="background:rgba(36,93,232,'+(.055+.945*n/max)+')"></b>';
+  });
+ });
+ $('heat').innerHTML=html;
+ charts();
+}
+
+// SVG charts share a linear count axis. Tooltips use the exact bucket counts.
+function axes(container, max) {
+ const w=container.clientWidth, h=container.clientHeight;
+ const exponent=Math.pow(10,Math.floor(Math.log10(max/4)));
+ const step=Math.max(1,Math.ceil(max/(4*exponent))*exponent);
+ const top=Math.ceil(max/step)*step;
+ const left=String(top).length*7+12, width=w-left-14, base=h-30;
+ const y=v=>base-(base-12)*v/top;
+ let svg='';
+ for(let v=0;v<=top;v+=step) {
+  if(!Number.isInteger(v)) continue;
+  svg+='<line x1="'+left+'" x2="'+(w-10)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#e5ebf3" stroke-dasharray="'+(v?'4 4':'0')+'"/>';
+  svg+='<text x="'+(left-9)+'" y="'+(y(v)+4)+'" text-anchor="end">'+fmt(v)+'</text>';
+ }
+ return {left,width,base,y,svg};
+}
+const tick = (x,y,label) => '<text x="'+x+'" y="'+(y+19)+'" text-anchor="middle">'+label+'</text>';
+function hit(x,w,h,tip) {
+ return '<rect class="hit" tabindex="0" role="img" aria-label="'+tip+'" data-tip="'+tip+'" x="'+x+'" y="0" width="'+w+'" height="'+h+'" fill="transparent"/>';
+}
+function charts() {
+ if (!data || !rows.length || $('dashboard').hidden || !$('volume').clientWidth) return;
+ const hourly=mode==='hour';
+ const speeds=$('metric').value==='speed';
+ const names=speeds?['Průměr (km/h)','V85 (km/h)']:['Počet měření','Nad limitem'];
+ $('series').innerHTML='<span><i class="key"></i>'+names[0]+'</span><span><i class="key orange"></i>'+names[1]+'</span>';
+ const groups=new Map();
+ if (hourly) for (let h=0;h<24;h++) groups.set(h,[]);
+ for (const r of rows) {
+   const k=hourly ? r.hour : r.day;
+   if(!groups.has(k)) groups.set(k,[]);
+   groups.get(k).push(r);
+ }
+ const keys=[...groups.keys()].sort(hourly ? (a,b)=>a-b : undefined);
+ const values=keys.map(k=>{
+   const s=stats(groups.get(k),f.speed,f.limit);
+   return speeds?[s.mean,s.v85]:[s.n,s.over];
+ });
+ const peak=values.reduce((best,p,i)=>p[0]!==null && (values[best][0]===null || p[0]>values[best][0])?i:best,0);
+ const desc=k=>hourly?pad(k)+':00–'+pad(k)+':59':dateLabel(Date.parse(k));
+ $('peak').textContent=speeds ? 'Nejvyšší průměr '+desc(keys[peak])+' · '+dec(values[peak][0])+' km/h'
+   : 'Nejvíce měření '+desc(keys[peak])+' · '+fmt(values[peak][0])+(hourly?' za vybrané dny':'');
+ const a=axes($('volume'),values.reduce((m,p)=>Math.max(m,...p),1));
+ const step=a.width/keys.length, x=i=>a.left+(i+.5)*step;
+ let svg=a.svg;
+ for(const j of [0,1]) {
+   const color=j?'#f27b3d':'#245de8';
+   const path=values.map((p,i)=>p[j]===null?'':(i && values[i-1][j]!==null?'L':'M')+x(i)+' '+a.y(p[j])).join(' ');
+   svg+='<defs><linearGradient id="grad'+j+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="'+color+'" stop-opacity=".18"/><stop offset="100%" stop-color="'+color+'" stop-opacity=".01"/></linearGradient></defs>';
+   if(!speeds) svg+='<path d="'+path+' L'+x(keys.length-1)+' '+a.base+' L'+x(0)+' '+a.base+' Z" fill="url(#grad'+j+')"/>';
+   svg+='<path d="'+path+'" stroke="'+color+'" stroke-width="2.6" stroke-linejoin="round" fill="none"/>';
+   if(keys.length<=35) values.forEach((p,i)=>{
+     if(p[j]!==null) svg+='<circle cx="'+x(i)+'" cy="'+a.y(p[j])+'" r="'+(keys.length===1?5:3.3)+'" stroke="white" stroke-width="1.4" fill="'+color+'"/>';
+   });
+ }
+ const skip=Math.ceil((hourly?40:48)/step);
+ keys.forEach((k,i)=>{
+   if(i%skip===0) svg+=tick(x(i),a.base,hourly?pad(k)+':00':desc(k).slice(0,5));
+   svg+=hit(a.left+i*step,step,a.base,desc(k)+'&#10;'+names[0]+'  '+fmt(values[i][0])+'&#10;'+names[1]+'  '+fmt(values[i][1]));
+ });
+ $('volume').innerHTML='<svg aria-label="Průběh měření v čase">'+svg+'</svg>';
+ histogram();
+}
+function histogram() {
+ const span = summary.max<100 ? 5 : 10;
+ const start = Math.floor(summary.min/span)*span;
+ const buckets=[];
+ for (let v=start; v<=summary.max; v+=span) {
+   const end=Math.min(v+span-1,254);
+   const count=sum(summary.counts.slice(v,end+1));
+   const ok=sum(summary.counts.slice(v, Math.min(end+1,f.limit+1)));
+   buckets.push({v,end,count,ok});
+ }
+ const a=axes($('distribution'),Math.max(...buckets.map(b=>b.count)));
+ const step=a.width/buckets.length, width=Math.min(54,step*.76);
+ let svg=a.svg;
+ buckets.forEach(({v,end,count,ok},i)=>{
+   const x=a.left+(i+.5)*step;
+   const bar=(top,bottom,color)=>'<rect x="'+(x-width/2)+'" y="'+a.y(top)+'" width="'+width+'" height="'+(a.y(bottom)-a.y(top))+'" rx="2" fill="'+color+'"/>';
+   svg+=bar(ok,0,'#366cf0')+bar(count,ok,'#f38448');
+   if(i%Math.ceil(29/step)===0) svg+=tick(x,a.base,v);
+   svg+=hit(a.left+i*step,step,a.base,v+'–'+end+' km/h&#10;Měření celkem  '+fmt(count)+'&#10;Nad limitem  '+fmt(count-ok));
+ });
+ $('distribution').innerHTML='<svg aria-label="Histogram rychlostí">'+svg+'</svg>';
+ $('bins').textContent='Dolní hranice pásma · šířka '+span+' km/h';
+}
+const columns = [
+ ['id','Číslo'],['t','Datum a čas'],['weekday','Den'],['dir','Směr (odhad)'],['v1','V1'],['v2','V2'],
+ ['delta','V1 − V2'],['status','Stav'],['block','Blok'],['i','Pozice'],['','Bajty (HEX)']
+];
+function ordered() {
+ const key=sort==='status'?f.speed:sort;
+ return [...rows].sort((a,b)=>{
+   if (a[key]===b[key]) return a.id-b.id;
+   if (a[key]===null || b[key]===null) return a[key]===null?1:-1;
+   return (a[key]<b[key]?-1:1)*order;
+ });
+}
+function pagination(el,p,n,size,go) {
+ const last=Math.ceil(n/size)-1;
+ el.innerHTML='';
+ const label=document.createElement('span');
+ label.textContent=fmt(p*size+1)+'–'+fmt(Math.min(n,(p+1)*size))+' z '+fmt(n);
+ el.append(label);
+ for(const [to,caption,title] of [[0,'«','První'],[p-1,'‹','Předchozí'],[p+1,'›','Další'],[last,'»','Poslední']]) {
+   if(caption==='›') {
+     const field=document.createElement('input');
+     field.type='number'; field.min=1; field.max=last+1; field.value=p+1;
+     field.style.width='78px'; field.setAttribute('aria-label','Číslo stránky');
+     field.onchange=()=>{if(field.value && field.checkValidity()) go(Number(field.value)-1);else field.value=p+1;};
+     el.append(field,document.createTextNode('/ '+fmt(last+1)));
+   }
+   const button=document.createElement('button');
+   button.textContent=caption;
+   button.setAttribute('aria-label',title+' stránka');
+   button.disabled=to===p||to<0||to>last;
+   button.onclick=()=>go(to);
+   el.append(button);
+ }
+}
+function renderTable() {
+ const size=Number($('size').value);
+ $('rowCount').textContent=fmt(rows.length)+' z '+fmt(data.rows.length)+' měření · '+f.speed.toUpperCase()+' · limit '+f.limit+' km/h';
+ $('head').innerHTML='<tr>'+columns.map(([key,title])=>{
+   const selected=key===sort;
+   const aria=selected?' aria-sort="'+(order===1?'ascending':'descending')+'"':'';
+   const numeric=['v1','v2','delta','id','block','i'].includes(key);
+   return '<th class="'+(numeric?'num':'')+'"'+aria+'>'+(key?'<button data-sort="'+key+'">'+title+(selected?(order===1?' ↑':' ↓'):' ↕')+'</button>':title)+'</th>';
+ }).join('')+'</tr>';
+ $('body').innerHTML=ordered().slice(page*size,(page+1)*size).map(r=>{
+   const high=r[f.speed]>f.limit;
+   const cell=k=>'<td class="num">'+(k===f.speed?'<b>'+fmt(r[k])+'</b>':fmt(r[k]))+'</td>';
+   return '<tr>'+cell('id')+'<td>'+timestamp(r.t)+(r.estimated||r.uncertain?' *':'')+'</td><td>'+days[r.weekday]+'</td><td>'+
+    (r.dir==='+'?'↘ K radaru':'↗ Od radaru')+'</td>'+cell('v1')+cell('v2')+cell('delta')+
+    '<td><span class="status '+(high?'high':'')+'">'+(high?'Nad limitem':'V limitu')+'</span></td>'+
+    cell('block')+cell('i')+'<td><code>'+hex(r.i)+'</code></td></tr>';
+ }).join('');
+ pagination($('pages'),page,rows.length,size,p=>{page=p; renderTable(); $('tablePanel').scrollIntoView();});
+}
+function exportCSV() {
+ const header=['Číslo','Datum','Čas','Den','Směr (odhad)','V1 (km/h)','V2 (km/h)','V1 − V2 (km/h)','Vybraná rychlost','Limit (km/h)','Nad limitem','Časová značka','Blok','Pozice (B)','Minuta v bloku','Bajty (HEX)'];
+ const lines=ordered().map(r=>[r.id,dateLabel(r.t),r.time,days[r.weekday],r.dir==='+'?'K radaru':'Od radaru',r.v1,r.v2,r.delta,f.speed.toUpperCase(),f.limit,r[f.speed]>f.limit?'Ano':'Ne',r.estimated?'Odhad':r.uncertain?'Nesoulad':'Ze souboru',r.block,r.i,r.minute,hex(r.i)].join(';'));
+ const blob=new Blob(['\ufeff',header.join(';'),'\r\n',lines.join('\r\n'),'\r\n'],{type:'text/csv;charset=utf-8'});
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);
+ a.download=$('filename').textContent.replace(/\.grs$/i,'')+'-mereni.csv';
+ a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function renderFile() {
+ $('info').innerHTML=list([['Velikost',fmt(data.bytes.length)+' B'],['Měření',fmt(data.rows.length)],['Časové značky',fmt(data.marks.length)],['Koncová výplň (1A)',fmt(data.padding)+' B'],['Měření bez V2',fmt(data.rows.filter(r=>r.v2===null).length)]]);
+ $('blocks').innerHTML=data.blocks.map((b,i)=>'<tr><td>'+(i+1)+'</td><td>'+b.open.i+'</td><td>'+timestamp(data.rows[b.first].t)+'</td><td>'+timestamp(data.rows[b.first+b.count-1].t)+'</td><td>'+fmt(b.count)+'</td><td>'+(b.estimated?'Odhad':b.uncertain?'Nesoulad':'Ze souboru')+'</td></tr>').join('');
+ $('marksTitle').textContent='Časové značky ('+fmt(data.marks.length)+')';
+ renderMarks();
+}
+function renderMarks() {
+ $('marks').innerHTML=data.marks.slice(markPage*100,markPage*100+100).map(m=>'<tr><td>'+m.i+'</td><td>'+timestamp(m.t)+(m.reset?' · reset':'')+'</td><td><code>'+hex(m.i)+'</code></td></tr>').join('');
+ pagination($('markPages'),markPage,data.marks.length,100,p=>{markPage=p;renderMarks();});
+}
+$('open').onclick=()=>$('file').click();
+$('file').onchange=e=>{if(e.target.files.length)openFile([...e.target.files]);e.target.value='';};
+$('loadDemo').onclick=showDemo;
+$('dismiss').onclick=()=>$('error').hidden=true;
+$('export').onclick=exportCSV;
+$('resetFilters').onclick=$('clear').onclick=reset;
+$('more').onclick=()=>toggleExtra($('extra').hidden);
+$('filters').onchange=update;
+$('filters').onsubmit=e=>{e.preventDefault();update();};
+$('metric').onchange=charts;
+$('size').onchange=()=>{page=0;renderTable();};
+document.addEventListener('click',e=>{
+ const button=e.target.closest('button');
+ if(!button) return;
+ const d=button.dataset;
+ if(d.tab || d.go) {
+   tab=d.tab || d.go; render(); window.scrollTo(0,0);
+ } else if(d.mode) {
+   mode=d.mode;
+   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+   charts();
+ } else if(d.sort) {
+   order=sort===d.sort?-order:1; sort=d.sort; page=0; renderTable();
+ }
+});
+function tooltip(el,x,y) {
+ const tip=$('tip');
+ tip.hidden=!el;
+ if(!el)return;
+ tip.textContent=el.dataset.tip;
+ tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-5,x+12))+'px';
+ tip.style.top=Math.max(4,Math.min(innerHeight-tip.offsetHeight-5,y+15))+'px';
+}
+document.addEventListener('pointermove',e=>tooltip(e.target.closest('[data-tip]'),e.clientX,e.clientY));
+document.addEventListener('focusin',e=>{
+ const r=e.target.getBoundingClientRect();tooltip(e.target.closest('[data-tip]'),r.x,r.y);
+});
+document.addEventListener('focusout',()=>tooltip(null));
+window.addEventListener('scroll',()=>tooltip(null));
+document.addEventListener('pointerleave',()=>tooltip(null));
+window.addEventListener('dragover',e=>{e.preventDefault();$('drop').hidden=false;});
+window.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').hidden=true;});
+window.addEventListener('drop',e=>{
+ e.preventDefault();$('drop').hidden=true;
+ if(e.dataTransfer.files.length)openFile([...e.dataTransfer.files]);
+});
+new ResizeObserver(charts).observe($('volume'));
+showDemo();
+</script>
+</body>
+</html>
